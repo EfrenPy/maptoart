@@ -242,6 +242,9 @@ class PosterGenerationOptions:
     output_dir: str | None = None
     parallel_themes: bool = False
     max_theme_workers: int = 4
+    bg_color: str | None = None
+    street_color: str | None = None
+    text_color: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.city, str):
@@ -291,6 +294,15 @@ class PosterGenerationOptions:
             raise ValueError(
                 f"max_theme_workers must be at least 1, got {self.max_theme_workers}"
             )
+        for _cname, _cval in [
+            ("bg_color", self.bg_color),
+            ("street_color", self.street_color),
+            ("text_color", self.text_color),
+        ]:
+            if _cval is not None and not _HEX_COLOR_RE.match(_cval):
+                raise ValueError(
+                    f"{_cname} must be a #RRGGBB hex colour, got '{_cval}'"
+                )
 
 
 def _apply_paper_size(
@@ -991,6 +1003,86 @@ def _attribution_metadata(fmt: str, city: str | None, country: str | None) -> di
     }
 
 
+
+_ROAD_THEME_KEYS: tuple[str, ...] = (
+    "road_motorway",
+    "road_primary",
+    "road_secondary",
+    "road_tertiary",
+    "road_residential",
+    "road_default",
+)
+
+# How strongly water and parks are tinted towards the street colour when the
+# customer picks their own background. Faint on purpose: enough for the bay
+# and the parks to read, never enough to compete with the streets.
+_WATER_TINT = 0.12
+_PARKS_TINT = 0.06
+
+
+def _normalise_hex(name: str, value: str) -> str:
+    if not _HEX_COLOR_RE.match(value):
+        raise ValueError(f"{name} must be a #RRGGBB hex colour, got '{value}'")
+    return value.upper()
+
+
+def _mix_hex(base: str, other: str, amount: float) -> str:
+    """Blend ``amount`` of ``other`` into ``base`` (both #RRGGBB)."""
+    channels = []
+    for i in (1, 3, 5):
+        b = int(base[i : i + 2], 16)
+        o = int(other[i : i + 2], 16)
+        channels.append(round(b + (o - b) * amount))
+    return "#" + "".join(f"{c:02X}" for c in channels)
+
+
+def apply_color_overrides(
+    theme: dict[str, str],
+    *,
+    bg_color: str | None = None,
+    street_color: str | None = None,
+    text_color: str | None = None,
+) -> dict[str, str]:
+    """Return a copy of ``theme`` with the customer's own colours applied.
+
+    The web form offers three colours, so the rest of the palette is derived:
+    the background also drives the edge gradient, every road class takes the
+    street colour, and with a new background water and parks become faint
+    tints of the street colour over it (otherwise a white-and-grey poster
+    keeps a blue bay nobody chose). Never mutates ``theme``: ``load_theme``
+    hands out cached dicts shared by every later render.
+    """
+    out = dict(theme)
+    street = _normalise_hex("street_color", street_color) if street_color else None
+    if bg_color:
+        bg = _normalise_hex("bg_color", bg_color)
+        out["bg"] = bg
+        out["gradient_color"] = bg
+        tint_source = street or out["road_default"]
+        out["water"] = _mix_hex(bg, tint_source, _WATER_TINT)
+        out["parks"] = _mix_hex(bg, tint_source, _PARKS_TINT)
+    if street:
+        for key in _ROAD_THEME_KEYS:
+            out[key] = street
+    if text_color:
+        out["text"] = _normalise_hex("text_color", text_color)
+    return out
+
+
+def _options_theme(
+    theme_name: str,
+    options: PosterGenerationOptions,
+    status_reporter: StatusReporter | None = None,
+) -> dict[str, str]:
+    """Load ``theme_name`` and apply the colour overrides carried by ``options``."""
+    return apply_color_overrides(
+        load_theme(theme_name, status_reporter=status_reporter),
+        bg_color=options.bg_color,
+        street_color=options.street_color,
+        text_color=options.text_color,
+    )
+
+
 def create_poster(
     city: str,
     country: str,
@@ -1274,7 +1366,7 @@ def create_poster_from_options(
     dpi = _validate_dpi(options.dpi, reporter)
     custom_fonts = _load_custom_fonts(options.font_family, reporter)
     coords = _resolve_coordinates(options, reporter)
-    theme = load_theme(theme_name, status_reporter=reporter)
+    theme = _options_theme(theme_name, options, reporter)
     output_dir = _resolve_output_dir(options.output_dir)
     output_file = generate_output_filename(
         options.city,
@@ -1339,7 +1431,12 @@ def _render_theme_worker(
     Returns (output_file, metadata_path, metadata_dict).
     Must be a top-level function for pickle serialization.
     """
-    theme = load_theme(theme_name)
+    theme = apply_color_overrides(
+        load_theme(theme_name),
+        bg_color=options_dict.get("bg_color"),
+        street_color=options_dict.get("street_color"),
+        text_color=options_dict.get("text_color"),
+    )
     create_poster(
         city,
         country,
@@ -1477,6 +1574,9 @@ def generate_posters(
             "display_country": options.display_country or options.country_label,
             "font_family": options.font_family,
             "output_dir": options.output_dir,
+            "bg_color": options.bg_color,
+            "street_color": options.street_color,
+            "text_color": options.text_color,
         }
         n_workers = min(
             options.max_theme_workers, os.cpu_count() or 1, len(themes_to_generate)
@@ -1526,7 +1626,7 @@ def generate_posters(
                     failures.append(theme_name)
     else:
         for theme_name in themes_to_generate:
-            theme = load_theme(theme_name, status_reporter=reporter)
+            theme = _options_theme(theme_name, options, reporter)
             output_file = generate_output_filename(
                 options.city,
                 theme_name,

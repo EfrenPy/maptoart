@@ -52,6 +52,9 @@ CLI_TO_OPTION_FIELD = {
     "output_dir": "output_dir",
     "no_attribution": "show_attribution",
     "parallel_themes": "parallel_themes",
+    "bg_color": "bg_color",
+    "street_color": "street_color",
+    "text_color": "text_color",
 }
 CONFIG_KEY_ALIASES = {
     "format": "output_format",
@@ -220,6 +223,16 @@ def _add_arguments(parser: argparse.ArgumentParser) -> None:
     out.add_argument("--no-attribution", dest="no_attribution", action="store_true",
                      help="Hide the OpenStreetMap attribution text on the poster")
 
+    # -- Custom colours --
+    colours = parser.add_argument_group("custom colours (override the theme)")
+    colours.add_argument("--bg-color", dest="bg_color", type=str,
+                         help="Background colour as #RRGGBB. Water and parks are"
+                              " re-tinted to match")
+    colours.add_argument("--street-color", dest="street_color", type=str,
+                         help="Colour for every road class, as #RRGGBB")
+    colours.add_argument("--text-color", dest="text_color", type=str,
+                         help="Colour for the city, country and coordinates, as #RRGGBB")
+
     # -- Multilingual (i18n) --
     i18n = parser.add_argument_group("multilingual support")
     i18n.add_argument("--display-city", "-dc", type=str,
@@ -307,7 +320,8 @@ def _normalize_config_data(raw: dict[str, Any]) -> dict[str, Any]:
     _FLOAT_FIELDS = {"width", "height", "latitude", "longitude"}
     _STR_FIELDS = {"city", "country", "display_city", "display_country",
                    "country_label", "font_family", "theme", "output_format",
-                   "paper_size", "orientation", "output_dir"}
+                   "paper_size", "orientation", "output_dir",
+                   "bg_color", "street_color", "text_color"}
 
     normalized: dict[str, Any] = {}
     for key, value in raw.items():
