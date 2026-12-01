@@ -584,9 +584,19 @@ def _cached_fetch(
     *,
     status_reporter: StatusReporter | None = None,
     rate_limit: float | None = None,
+    strict: bool = False,
     **event_kwargs: Any,
 ) -> _T | None:
-    """Shared cache-check → download → cache-set → error-handling pattern."""
+    """Shared cache-check → download → cache-set → error-handling pattern.
+
+    With ``strict`` a transient failure (Overpass 502/504, a dropped
+    connection) raises :class:`TransientFetchError` instead of returning
+    ``None``. Water and parks need it: ``None`` there means "draw no water",
+    so a flaky mirror used to produce a poster without its bay or river that
+    still reported success, and the render server only switches mirror when
+    the CLI fails. A *permanent* miss (the area really has no parks) still
+    returns ``None``: that poster is correct.
+    """
     try:
         cached = cache_get(cache_key, default_ttl=_CACHE_TTL_DATA)
     except CacheError as e:
@@ -631,6 +641,8 @@ def _cached_fetch(
             error_type="transient",
             **event_kwargs,
         )
+        if strict:
+            raise TransientFetchError(f"Failed to retrieve {name} data: {e}") from e
         return None
     except (InsufficientResponseError, ValueError) as e:
         _emit_status(
@@ -702,6 +714,7 @@ def fetch_features(
     *,
     try_radii: tuple[float, ...] = (),
     status_reporter: StatusReporter | None = None,
+    strict: bool = False,
 ) -> GeoDataFrame | None:
     """
     Fetch geographic features (water, parks, etc.) from OpenStreetMap.
@@ -739,6 +752,7 @@ def fetch_features(
         lambda: ox.features_from_point(point, tags=tags, dist=dist),
         name,
         status_reporter=status_reporter,
+        strict=strict,
         distance=dist,
     )
 
@@ -794,6 +808,7 @@ def _fetch_map_data(
                 name="water",
                 try_radii=_try_radii,
                 status_reporter=status_reporter,
+                strict=True,
             )
             return ("water", r)
 
@@ -805,10 +820,14 @@ def _fetch_map_data(
                 name="parks",
                 try_radii=_try_radii,
                 status_reporter=status_reporter,
+                strict=True,
             )
             return ("parks", r)
 
         results: dict[str, Any] = {}
+        # Water and parks that could not be downloaded fail the render: a
+        # poster missing its sea is a wrong product, not a degraded one.
+        failures: list[TransientFetchError] = []
         with ThreadPoolExecutor(max_workers=3) as executor:
             task_names = ["graph", "water", "parks"]
             future_to_name = {
@@ -824,6 +843,14 @@ def _fetch_map_data(
                     _logger.warning(
                         "Parallel fetch '%s' failed: %s", name, exc, exc_info=True
                     )
+                    if name != "graph":
+                        failures.append(
+                            exc
+                            if isinstance(exc, TransientFetchError)
+                            else TransientFetchError(
+                                f"Failed to retrieve {name} data: {exc}"
+                            )
+                        )
                 pbar.update(
                     1
                 )  # always update from main thread (tqdm is not thread-safe)
@@ -838,6 +865,8 @@ def _fetch_map_data(
             f"({point[0]:.4f}, {point[1]:.4f}), distance {dist}m "
             f"(compensated {compensated_dist:.0f}m)."
         )
+    if failures:
+        raise failures[0]
     if status_reporter:
         status_reporter.debug_log(
             "Graph fetched",

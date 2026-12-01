@@ -1757,7 +1757,8 @@ class TestFetchMapDataPartialFailure:
         mock_features: MagicMock,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
-        """If a worker thread raises an unexpected error, it's caught and logged."""
+        """An unexpected error in the water/parks thread is logged AND fails the
+        fetch: swallowing it shipped posters without their water (Dec 2026)."""
         g = nx.MultiDiGraph()
         for i in range(15):
             g.add_edge(i, i + 1)
@@ -1767,9 +1768,12 @@ class TestFetchMapDataPartialFailure:
 
         import logging
 
+        from maptoart._util import TransientFetchError
+
         with caplog.at_level(logging.WARNING, logger="maptoart.core"):
-            result = core._fetch_map_data((48.0, 2.0), 10000, 12, 16)
-        assert result[0] is g  # graph still returned
+            with pytest.raises(TransientFetchError, match="Failed to retrieve"):
+                core._fetch_map_data((48.0, 2.0), 10000, 12, 16)
+        assert "unexpected fetch failure" in caplog.text
 
 
 class TestAtomicWriteTextCleanup:
@@ -2929,11 +2933,11 @@ class TestCreatePosterFromOptionsErrors:
 
 
 class TestParallelFetchFailure:
-    """Test that a parallel fetch task failure is caught and logged."""
+    """A parallel fetch task failure on parks fails the fetch (no silent gaps)."""
 
     @patch("maptoart.core.fetch_features")
     @patch("maptoart.core.fetch_graph")
-    def test_parks_failure_still_returns_graph(
+    def test_parks_failure_fails_the_fetch(
         self, mock_graph: MagicMock, mock_features: MagicMock,
         silent_reporter: core.StatusReporter,
     ) -> None:
@@ -2952,11 +2956,12 @@ class TestParallelFetchFailure:
 
         mock_features.side_effect = _feature_side_effect
 
-        g_result, water, parks, _cdist = core._fetch_map_data(
-            (48.8566, 2.3522), 5000, 12.0, 16.0, status_reporter=silent_reporter,
-        )
-        assert g_result is not None
-        assert parks is None  # failed, so None
+        from maptoart._util import TransientFetchError
+
+        with pytest.raises(TransientFetchError, match="parks fetch exploded"):
+            core._fetch_map_data(
+                (48.8566, 2.3522), 5000, 12.0, 16.0, status_reporter=silent_reporter,
+            )
 
 
 class TestMultiThemePartialFailure:
