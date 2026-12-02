@@ -1289,6 +1289,7 @@ class TestCacheVersioning:
 class TestGeneratePostersResume:
     """Test that --all-themes resume continues past failures."""
 
+    @pytest.mark.usefixtures("offline_map_data")
     @patch("maptoart.core._write_metadata", return_value="/tmp/out.json")
     @patch("maptoart.core.create_poster")
     @patch("maptoart.core._resolve_coordinates", return_value=(48.8566, 2.3522))
@@ -1530,6 +1531,7 @@ class TestAutoDpiReduction:
         )
         assert "dpi.auto_reduce" in events
 
+    @pytest.mark.usefixtures("offline_map_data")
     def test_extreme_dimensions_still_raises(self, sample_theme: dict[str, str]) -> None:
         """400x400 should still raise even at DPI 72."""
         with pytest.raises(ValueError, match="even at DPI 72"):
@@ -2556,6 +2558,7 @@ class TestSaveOutputOSErrorCleanup:
 class TestGeneratePostersNoFontsWarning:
     """Test generate_posters logs warning when no fonts available (#R18-7)."""
 
+    @pytest.mark.usefixtures("offline_map_data")
     @patch("maptoart.core._write_metadata", return_value="/tmp/out.json")
     @patch("maptoart.core.create_poster")
     @patch("maptoart.core._resolve_coordinates", return_value=(48.8566, 2.3522))
@@ -2581,6 +2584,7 @@ class TestGeneratePostersNoFontsWarning:
 class TestGeneratePostersJsonModeBanners:
     """Test generate_posters skips banners in json_mode (#R18-8)."""
 
+    @pytest.mark.usefixtures("offline_map_data")
     @patch("maptoart.core._write_metadata", return_value="/tmp/out.json")
     @patch("maptoart.core.create_poster")
     @patch("maptoart.core._resolve_coordinates", return_value=(48.8566, 2.3522))
@@ -2601,6 +2605,7 @@ class TestGeneratePostersJsonModeBanners:
         # Banner ("===" lines) should NOT appear in json_mode
         assert "City Map Poster Generator" not in output
 
+    @pytest.mark.usefixtures("offline_map_data")
     @patch("maptoart.core._write_metadata", return_value="/tmp/out.json")
     @patch("maptoart.core.create_poster")
     @patch("maptoart.core._resolve_coordinates", return_value=(48.8566, 2.3522))
@@ -3108,6 +3113,7 @@ class TestEntryPoint:
 class TestGeneratePostersCountryLabelDeprecation:
     """Test that generate_posters emits deprecation for country_label."""
 
+    @pytest.mark.usefixtures("offline_map_data")
     @patch("maptoart.core.create_poster")
     @patch("maptoart.core._resolve_coordinates", return_value=(48.8, 2.3))
     @patch("maptoart.core._load_custom_fonts", return_value=None)

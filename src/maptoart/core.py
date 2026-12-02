@@ -59,22 +59,33 @@ _osmnx_cache_dir = os.environ.get("MAPTOART_OSM_CACHE_DIR") or os.environ.get(
     "CACHE_DIR", "cache"
 )
 ox.settings.cache_folder = os.path.join(_osmnx_cache_dir, "osmnx_http")
-# Alternate Overpass endpoint (e.g. a mirror when overpass-api.de throttles this IP)
-_overpass_url = os.environ.get("MAPTOART_OVERPASS_URL")
-if _overpass_url:
-    ox.settings.overpass_url = _overpass_url
-    # Mirrors don't implement the main instance's slot/status protocol; with
-    # rate limiting on, osmnx polls /status and can wait forever. Mirrors like
-    # kumi.systems expect clients to just send the query.
-    ox.settings.overpass_rate_limit = False
-# Public mirrors can be slow for heavy queries (coastal water polygons):
-# allow a longer Overpass/HTTP timeout than osmnx's 180 s default.
-_overpass_timeout = os.environ.get("MAPTOART_OVERPASS_TIMEOUT")
-if _overpass_timeout:
-    try:
-        ox.settings.requests_timeout = max(30, int(_overpass_timeout))
-    except ValueError:
-        pass
+
+
+def _apply_overpass_env(environ: Any = os.environ) -> None:
+    """Point osmnx at the Overpass mirror and timeout given in the environment.
+
+    The render server sets ``MAPTOART_OVERPASS_URL`` per attempt to walk its
+    mirror list; overpass-api.de blocks Google Cloud IPs outright.
+    """
+    # Alternate Overpass endpoint (e.g. a mirror when overpass-api.de throttles this IP)
+    overpass_url = environ.get("MAPTOART_OVERPASS_URL")
+    if overpass_url:
+        ox.settings.overpass_url = overpass_url
+        # Mirrors don't implement the main instance's slot/status protocol; with
+        # rate limiting on, osmnx polls /status and can wait forever. Mirrors like
+        # kumi.systems expect clients to just send the query.
+        ox.settings.overpass_rate_limit = False
+    # Public mirrors can be slow for heavy queries (coastal water polygons):
+    # allow a longer Overpass/HTTP timeout than osmnx's 180 s default.
+    overpass_timeout = environ.get("MAPTOART_OVERPASS_TIMEOUT")
+    if overpass_timeout:
+        try:
+            ox.settings.requests_timeout = max(30, int(overpass_timeout))
+        except ValueError:
+            pass
+
+
+_apply_overpass_env()
 from geopandas import GeoDataFrame
 from networkx import MultiDiGraph
 

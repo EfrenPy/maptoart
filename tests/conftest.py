@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any, Iterator
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import networkx as nx
 import pytest
@@ -24,6 +24,55 @@ def _clear_theme_cache() -> Iterator[None]:
     with core._theme_cache_lock:
         core._theme_cache.clear()
     core._get_available_themes_cached.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _hermetic(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every unit test runs on an empty cache and without the internet.
+
+    Until December 2026 the suite read the developer's real cache
+    (``./cache``, 1.4 GB of OSM data) and reached Overpass/Nominatim when a
+    mock was missing. With that cache warm it took 2 minutes; on a clean
+    machine 53, because two tests that mocked ``create_poster`` but not the
+    fetch were downloading Paris for real. And coverage changed with whatever
+    had been rendered locally. Now a forgotten mock fails at once, saying
+    which host it tried. ``integration`` tests keep the network on purpose.
+    """
+    import socket
+
+    import maptoart._util as util
+
+    cache_dir = tmp_path_factory.mktemp("osm-cache")
+    monkeypatch.setattr(util, "CACHE_DIR", cache_dir)
+    monkeypatch.setattr(core, "CACHE_DIR", cache_dir)
+    monkeypatch.setattr(core.ox.settings, "cache_folder", str(cache_dir / "osmnx_http"))
+
+    if request.node.get_closest_marker("integration"):
+        return
+    real_connect = socket.socket.connect
+
+    def _local_only(self: socket.socket, address: Any, *args: Any, **kwargs: Any) -> Any:
+        # Unix sockets (a str/bytes path) and loopback are fine; the rest is
+        # a real request to the outside world.
+        if isinstance(address, tuple) and address[0] not in ("127.0.0.1", "::1", "localhost"):
+            raise OSError(f"network access in a unit test (mock it): {address!r}")
+        return real_connect(self, address, *args, **kwargs)
+
+    monkeypatch.setattr(socket.socket, "connect", _local_only)
+
+
+@pytest.fixture
+def offline_map_data() -> Iterator[MagicMock]:
+    """Stand-in for ``_fetch_map_data``: a small synthetic graph, no water or
+    parks. For tests about ``generate_posters``/``create_poster`` that are not
+    about downloading."""
+    g = build_synthetic_graph()
+    with patch("maptoart.core._fetch_map_data", return_value=(g, None, None, 5000.0)) as m:
+        yield m
 
 
 @pytest.fixture(autouse=True)
@@ -76,7 +125,9 @@ def sample_theme_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterato
 
 
 @pytest.fixture
-def sample_theme(sample_theme_dir: Path, sample_theme_data: dict[str, str]) -> dict[str, str]:
+def sample_theme(
+    sample_theme_dir: Path, sample_theme_data: dict[str, str]
+) -> dict[str, str]:
     (sample_theme_dir / "custom.json").write_text(
         json.dumps(sample_theme_data), encoding=core.FILE_ENCODING
     )

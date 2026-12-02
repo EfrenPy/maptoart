@@ -163,10 +163,12 @@ class TestIsTransient:
 class TestBatchRetry:
     """Tests for batch retry on transient failures."""
 
+    @patch("maptoart.batch.get_coordinates", return_value=(48.8566, 2.3522))
     @patch("maptoart.batch.time.sleep")
     @patch("maptoart.batch.generate_posters")
     def test_retries_on_transient_then_succeeds(
-        self, mock_gen: MagicMock, mock_sleep: MagicMock, tmp_path: Path,
+        self, mock_gen: MagicMock, mock_sleep: MagicMock, mock_geo: MagicMock,
+        tmp_path: Path,
     ) -> None:
         mock_gen.side_effect = [
             ConnectionError("network down"),
@@ -179,10 +181,12 @@ class TestBatchRetry:
         assert len(result["failures"]) == 0
         mock_sleep.assert_called_once_with(2)
 
+    @patch("maptoart.batch.get_coordinates", return_value=(48.8566, 2.3522))
     @patch("maptoart.batch.time.sleep")
     @patch("maptoart.batch.generate_posters")
     def test_no_retry_on_permanent_error(
-        self, mock_gen: MagicMock, mock_sleep: MagicMock, tmp_path: Path,
+        self, mock_gen: MagicMock, mock_sleep: MagicMock, mock_geo: MagicMock,
+        tmp_path: Path,
     ) -> None:
         mock_gen.side_effect = ValueError("bad input")
         csv = tmp_path / "cities.csv"
@@ -191,10 +195,12 @@ class TestBatchRetry:
         assert len(result["failures"]) == 1
         mock_sleep.assert_not_called()
 
+    @patch("maptoart.batch.get_coordinates", return_value=(48.8566, 2.3522))
     @patch("maptoart.batch.time.sleep")
     @patch("maptoart.batch.generate_posters")
     def test_exhausts_retries(
-        self, mock_gen: MagicMock, mock_sleep: MagicMock, tmp_path: Path,
+        self, mock_gen: MagicMock, mock_sleep: MagicMock, mock_geo: MagicMock,
+        tmp_path: Path,
     ) -> None:
         mock_gen.side_effect = ConnectionError("always fails")
         csv = tmp_path / "cities.csv"
