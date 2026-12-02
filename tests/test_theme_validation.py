@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import maptoart.core as core
+from maptoart import core
 
 
 class TestThemeValidation:

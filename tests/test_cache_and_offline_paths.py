@@ -22,7 +22,7 @@ import networkx as nx  # noqa: E402
 import pytest  # noqa: E402
 from shapely.geometry import Polygon  # noqa: E402
 
-import maptoart.core as core  # noqa: E402
+from maptoart import core  # noqa: E402
 from maptoart import _util  # noqa: E402
 from maptoart._util import CacheError  # noqa: E402
 from maptoart.rendering import (  # noqa: E402
@@ -97,7 +97,6 @@ def test_an_unreadable_cache_entry_falls_through_to_download(kind: str) -> None:
     def cache_get(key, **_):
         if "20000" in key:
             raise CacheError("corrupt")
-        return None
 
     downloaded = object()
     with (
@@ -247,3 +246,22 @@ def test_the_cache_round_trips_allowed_classes() -> None:
     back = core.cache_get("roundtrip_test")
     assert back["when"] == value["when"]
     assert list(back["graph"].edges) == [(0, 1), (1, 2)]
+
+
+# --- Metadata sidecars: informative, never fatal ---
+
+
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        (None, {}),  # no sidecar
+        ("{not json", {}),  # corrupt
+        ("[1, 2]", {}),  # valid JSON, but not an object
+        ('{"city": "Paris"}', {"city": "Paris"}),
+    ],
+)
+def test_read_json_sidecar(tmp_path: Path, content, expected) -> None:
+    path = tmp_path / "poster.json"
+    if content is not None:
+        path.write_text(content, encoding="utf-8")
+    assert _util.read_json_sidecar(path) == expected

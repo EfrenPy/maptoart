@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-import maptoart.core as core
+from maptoart import core
 
 from conftest import build_synthetic_graph
 

@@ -316,12 +316,14 @@ def _normalize_config_data(raw: dict[str, Any]) -> dict[str, Any]:
             f"Unknown config keys ignored: {', '.join(sorted(unknown))}",
             stacklevel=2,
         )
+    # pylint: disable=invalid-name  # local constants, named as such
     _INT_FIELDS = {"distance", "dpi"}
     _FLOAT_FIELDS = {"width", "height", "latitude", "longitude"}
     _STR_FIELDS = {"city", "country", "display_city", "display_country",
                    "country_label", "font_family", "theme", "output_format",
                    "paper_size", "orientation", "output_dir",
                    "bg_color", "street_color", "text_color"}
+    # pylint: enable=invalid-name
 
     normalized: dict[str, Any] = {}
     for key, value in raw.items():
@@ -346,7 +348,10 @@ def _normalize_config_data(raw: dict[str, Any]) -> dict[str, Any]:
     return normalized
 
 
-def _collect_cli_overrides(parser: argparse.ArgumentParser, args: argparse.Namespace) -> dict[str, Any]:
+def _collect_cli_overrides(
+    parser: argparse.ArgumentParser,  # pylint: disable=unused-argument
+    args: argparse.Namespace,
+) -> dict[str, Any]:
     """Collect CLI flags that the user explicitly passed (non-None values).
 
     All overridable arguments default to ``None`` in argparse, so a non-None
@@ -442,6 +447,7 @@ def _should_show_examples(argv: Sequence[str] | None) -> bool:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Run the maptoart CLI; returns the process exit code."""
     parser = _build_parser()
     _add_arguments(parser)
     args = parser.parse_args(argv)
@@ -529,7 +535,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ValueError as exc:
         print(f"\n✗ Configuration error: {exc}")
         return 1
-    except Exception as exc:  # pragma: no cover - surface fatal errors to users
+    except Exception as exc:  # pragma: no cover  # pylint: disable=broad-exception-caught  # top level: report, exit 1
         print(f"\n✗ Error: {exc}")
         traceback.print_exc()
         return 1

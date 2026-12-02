@@ -55,10 +55,9 @@ def load_batch_file(path: Path) -> list[dict[str, Any]]:
 
     if suffix == ".csv":
         return _parse_csv(text, path)
-    elif suffix == ".json":
+    if suffix == ".json":
         return _parse_json(text, path)
-    else:
-        raise ValueError(f"Unsupported batch file format '{suffix}'. Use .csv or .json")
+    raise ValueError(f"Unsupported batch file format '{suffix}'. Use .csv or .json")
 
 
 def _parse_csv(text: str, path: Path) -> list[dict[str, Any]]:
@@ -287,7 +286,7 @@ def run_batch(
                             f"[{idx}/{len(entries)}] Done: {city}, {country}",
                             index=idx, city=city, country=country, outputs=city_outputs,
                         )
-                except Exception as exc:
+                except Exception as exc:  # pylint: disable=broad-exception-caught  # one city must not sink the batch
                     _logger.warning("Batch item %d (%s, %s) failed: %s", idx, city, country, exc)
                     failures.append({"city": city, "country": country, "error": str(exc)})
     else:

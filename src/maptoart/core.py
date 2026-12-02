@@ -67,7 +67,7 @@ from tqdm import tqdm
 from .font_management import _get_fonts, load_fonts  # noqa: F401
 
 # Re-exports from _util (backward compat)
-from ._util import (  # noqa: F401
+from ._util import (  # noqa: F401  # pylint: disable=unused-import
     CacheError,
     PermanentFetchError,
     StatusReporter,
@@ -89,14 +89,14 @@ from ._util import (  # noqa: F401
 )
 
 # Re-exports from geocoding (backward compat)
-from .geocoding import (  # noqa: F401
+from .geocoding import (  # noqa: F401  # pylint: disable=unused-import
     _resolve_coordinates,
     _validate_coordinate_bounds,
     get_coordinates,
 )
 
 # Re-exports from rendering (backward compat)
-from .rendering import (  # noqa: F401
+from .rendering import (  # noqa: F401  # pylint: disable=unused-import
     _GRADIENT_HSTACK,
     _GRADIENT_VALS,
     _MAX_MEMORY_BYTES,
@@ -774,8 +774,8 @@ def fetch_features(
 def _fetch_map_data(
     point: tuple[float, float],
     dist: float,
-    width: float,
-    height: float,
+    width: float,  # pylint: disable=unused-argument  # kept: 14 call sites pass it
+    height: float,  # pylint: disable=unused-argument
     *,
     status_reporter: StatusReporter | None = None,
 ) -> tuple[MultiDiGraph, GeoDataFrame | None, GeoDataFrame | None, float]:
@@ -790,8 +790,10 @@ def _fetch_map_data(
     # the full user slider range (2–10 km total extent).  Cache-warming
     # scripts use 20 km radius for broader coverage; those larger entries
     # are checked first via ``try_radii`` so user renders reuse them.
+    # pylint: disable=invalid-name  # local constants, named as such
     _MIN_FETCH_RADIUS = 10_000.0  # cold-fetch floor (10 km radius)
     _WARM_FETCH_RADIUS = 20_000.0  # warm-cache radius to probe first
+    # pylint: enable=invalid-name
     compensated_dist = max(half_dist, _MIN_FETCH_RADIUS)
 
     # Probe the warm radius before doing a cold fetch
@@ -853,7 +855,7 @@ def _fetch_map_data(
                 try:
                     key, val = future.result()
                     results[key] = val
-                except Exception as exc:
+                except Exception as exc:  # pylint: disable=broad-exception-caught  # collected and re-raised below
                     _logger.warning(
                         "Parallel fetch '%s' failed: %s", name, exc, exc_info=True
                     )
@@ -903,7 +905,7 @@ def _fetch_map_data(
 
 
 def _save_output(
-    fig: Any,
+    fig: Any,  # pylint: disable=unused-argument  # saved via plt; kept for callers
     output_file: str,
     output_format: str,
     theme: dict[str, str],
@@ -926,10 +928,7 @@ def _save_output(
     fmt = output_format.lower()
     # Axes already fill the figure via set_position((0,0,1,1)), so we skip
     # bbox_inches="tight" which forces an expensive double-render at high DPI.
-    save_kwargs: dict[str, Any] = dict(
-        facecolor=theme["bg"],
-        pad_inches=0,
-    )
+    save_kwargs: dict[str, Any] = {"facecolor": theme["bg"], "pad_inches": 0}
 
     # La atribucion de OpenStreetMap viaja DENTRO del fichero.
     #
@@ -1224,27 +1223,8 @@ def create_poster(
         theme=theme.get("name", theme.get("id", "")),
     )
 
-    # 1. Fetch data (skip if pre-fetched for multi-theme runs)
-    if _prefetched_data is not None:
-        g, water, parks, compensated_dist = _prefetched_data
-    else:
-        g, water, parks, compensated_dist = _fetch_map_data(
-            point,
-            dist,
-            width,
-            height,
-            status_reporter=status_reporter,
-        )
-
-    _emit_status(
-        status_reporter,
-        "poster.data.ready",
-        "✓ All data retrieved successfully!",
-        city=city,
-        country=country,
-    )
-
-    # 2. Memory check + auto DPI reduction + Setup figure
+    # 1. Memory check + auto DPI reduction, BEFORE downloading: a size that
+    # cannot be drawn must fail without spending minutes on Overpass.
     mem = _estimate_memory(width, height, dpi)
     if mem > _MAX_MEMORY_BYTES:
         max_dpi = int(math.sqrt(_MAX_MEMORY_BYTES / (width * height * 4)))
@@ -1271,6 +1251,26 @@ def create_poster(
             f"\u26a0 Estimated figure memory: {mem / 1024**2:.0f} MB",
             bytes=mem,
         )
+
+    # 2. Fetch data (skip if pre-fetched for multi-theme runs)
+    if _prefetched_data is not None:
+        g, water, parks, compensated_dist = _prefetched_data
+    else:
+        g, water, parks, compensated_dist = _fetch_map_data(
+            point,
+            dist,
+            width,
+            height,
+            status_reporter=status_reporter,
+        )
+
+    _emit_status(
+        status_reporter,
+        "poster.data.ready",
+        "✓ All data retrieved successfully!",
+        city=city,
+        country=country,
+    )
 
     _emit_status(
         status_reporter,

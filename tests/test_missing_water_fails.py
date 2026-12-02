@@ -21,7 +21,7 @@ import pytest
 import requests
 from osmnx._errors import InsufficientResponseError, ResponseStatusCodeError
 
-import maptoart.core as core
+from maptoart import core
 from maptoart._util import TransientFetchError
 
 
@@ -103,7 +103,7 @@ def test_an_area_with_no_parks_still_renders() -> None:
             ),
         ),
     ):
-        g, water, parks, _ = core._fetch_map_data((35.381, 139.649), 10000, 8.3, 11.7)
+        _g, water, parks, _ = core._fetch_map_data((35.381, 139.649), 10000, 8.3, 11.7)
     assert parks is None
     assert water is not None
 

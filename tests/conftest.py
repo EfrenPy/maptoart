@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 import networkx as nx
 import pytest
 
-import maptoart.core as core
+from maptoart import core
 from maptoart.core import PosterGenerationOptions
 
 

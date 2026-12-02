@@ -69,7 +69,7 @@ class StatusReporter:
         if self._on_progress is not None:
             try:
                 self._on_progress(event, message, extra)
-            except Exception:
+            except Exception:  # pylint: disable=broad-exception-caught  # a callback must not kill the render
                 _logger.warning(
                     "on_progress callback failed for event '%s'", event, exc_info=True
                 )
@@ -296,8 +296,6 @@ def cache_get(key: str, *, default_ttl: int | None = None) -> Any:
             # No metadata but TTL requested — can't verify age, treat as miss
             return None
         return _RestrictedUnpickler(io.BytesIO(data)).load()
-    except CacheError:
-        raise
     except (OSError, pickle.UnpicklingError, json.JSONDecodeError, ValueError) as e:
         raise CacheError(f"Cache read failed: {e}") from e
 
@@ -359,6 +357,21 @@ def cache_clear() -> int:
     return count
 
 
+def read_json_sidecar(path: Path) -> dict[str, Any]:
+    """Read a JSON metadata file next to another file; {} if missing or broken.
+
+    A sidecar is informative: a corrupt one must not stop the listing that
+    reads it (the cache report, the gallery).
+    """
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def cache_info() -> dict[str, Any]:
     """Return cache statistics.
 
@@ -372,13 +385,7 @@ def cache_info() -> dict[str, Any]:
     for f in sorted(CACHE_DIR.glob("*.pkl")):
         size = f.stat().st_size
         total_bytes += size
-        meta_path = Path(f"{f}.meta")
-        meta = {}
-        if meta_path.exists():
-            try:
-                meta = json.loads(meta_path.read_text(encoding="utf-8"))
-            except (json.JSONDecodeError, OSError):
-                pass
+        meta = read_json_sidecar(Path(f"{f}.meta"))
         entries.append(
             {
                 "key": f.stem,

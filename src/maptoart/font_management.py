@@ -170,8 +170,10 @@ def download_google_font(
             # If exact weight not found, try to find closest
             if not weight_url and weight_url_map:
                 # Find closest weight
+                # min() calls the lambda right here, so the loop variable is safe
                 closest_weight = min(
-                    weight_url_map.keys(), key=lambda x: abs(x - weight)
+                    weight_url_map.keys(),
+                    key=lambda x: abs(x - weight),  # pylint: disable=cell-var-from-loop
                 )
                 weight_url = weight_url_map[closest_weight]
                 _logger.info(

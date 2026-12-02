@@ -1,10 +1,11 @@
 """HTML gallery generator for poster collections."""
 
 import html
-import json
 import logging
 from pathlib import Path
 from urllib.parse import quote
+
+from ._util import read_json_sidecar
 
 __all__ = ["generate_gallery"]
 
@@ -109,13 +110,7 @@ def generate_gallery(poster_dir: str, output_path: str | None = None) -> str:
         cards = []
         for img in images:
             # Try to find metadata sidecar
-            meta_path = img.with_suffix(".json")
-            meta = {}
-            if meta_path.exists():
-                try:
-                    meta = json.loads(meta_path.read_text(encoding="utf-8"))
-                except (json.JSONDecodeError, OSError):
-                    pass
+            meta = read_json_sidecar(img.with_suffix(".json"))
 
             city = html.escape(meta.get("city", img.stem.split("_")[0].title()))
             country = html.escape(meta.get("country", ""))

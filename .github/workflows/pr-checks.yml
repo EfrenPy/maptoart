@@ -57,8 +57,14 @@ jobs:
           flake8 src/ tests/ --count --statistics --max-line-length=${{ env.MAX_LINE_LENGTH }}
 
       - name: Lint with pylint
-        run: pylint src/ tests/ --max-line-length=${{ env.MAX_LINE_LENGTH }}
-        continue-on-error: true
+        # Blocking since December 2026: while it was continue-on-error the
+        # score drifted to 7.57/10 and one test asserted `... or True`.
+        # Config lives in pyproject.toml; tests also skip what is normal in a
+        # test (no docstrings, mock arguments, private access, fixtures, mock
+        # members pylint cannot see, `== []` which is stricter than `not x`).
+        run: |
+          pylint src/
+          pylint tests/ --disable=missing-function-docstring,missing-class-docstring,unused-argument,protected-access,redefined-outer-name,no-member,too-many-function-args,duplicate-code,use-implicit-booleaness-not-comparison,wrong-import-order
 
       - name: Type check with mypy
         run: mypy src/ tests/ --ignore-missing-imports --no-strict-optional

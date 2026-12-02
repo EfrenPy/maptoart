@@ -13,8 +13,8 @@ import pytest
 from geopy.exc import GeocoderServiceError, GeocoderTimedOut
 from osmnx._errors import InsufficientResponseError
 
-import maptoart._util as _util
-import maptoart.core as core
+from maptoart import _util
+from maptoart import core
 from maptoart._util import CacheError
 from maptoart.core import PosterGenerationOptions
 
@@ -317,7 +317,7 @@ class TestWriteMetadata:
         meta = {"city": "Paris", "country": "France", "theme": "terracotta"}
         result = core._write_metadata(out, meta)
         assert result.endswith(".json")
-        data = json.loads(Path(result).read_text())
+        data = json.loads(Path(result).read_text(encoding="utf-8"))
         assert data["city"] == "Paris"
         assert data["theme"] == "terracotta"
 
@@ -1225,7 +1225,7 @@ class TestSetupFigure:
         plt.close(fig)
 
     def test_bg_color_matches_theme(self, sample_theme: dict[str, str]) -> None:
-        fig, ax = core._setup_figure(12, 16, sample_theme)
+        fig, _ax = core._setup_figure(12, 16, sample_theme)
         import matplotlib.colors as mcolors
         expected = mcolors.to_rgba(sample_theme["bg"])
         assert fig.get_facecolor() == pytest.approx(expected, abs=0.01)
@@ -1551,10 +1551,9 @@ class TestCacheTTL:
         core.cache_set("ttl_test", {"data": 42}, ttl=1)
         # Backdate the metadata
         meta_path = Path(f"{core._cache_path('ttl_test')}.meta")
-        import json as _json
-        meta = _json.loads(meta_path.read_text())
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
         meta["created"] = meta["created"] - 100  # expire it
-        meta_path.write_text(_json.dumps(meta))
+        meta_path.write_text(json.dumps(meta), encoding="utf-8")
 
         result = core.cache_get("ttl_test")
         assert result is None
@@ -2065,7 +2064,7 @@ class TestConcurrentThemeCache:
             try:
                 theme = core.load_theme("custom")
                 results.append(theme)
-            except Exception as exc:
+            except Exception as exc:  # pylint: disable=broad-exception-caught  # any error fails the test below
                 errors.append(exc)
 
         threads = [threading.Thread(target=_load) for _ in range(10)]
@@ -2369,7 +2368,6 @@ class TestSparseNetworkWarning:
     @patch("maptoart.core.fetch_features", return_value=None)
     @patch("maptoart.core.fetch_graph")
     def test_sparse_graph_emits_warning(self, mock_graph: MagicMock, mock_features: MagicMock) -> None:
-        import networkx as nx
         g = nx.MultiDiGraph()
         g.graph["crs"] = "EPSG:4326"
         for i in range(5):
@@ -3013,7 +3011,7 @@ class TestSaveOutputTempCleanup:
     def test_temp_file_removed_on_runtime_error(
         self, tmp_path: Path, sample_theme: dict[str, str],
     ) -> None:
-        fig, ax = plt.subplots(figsize=(2, 2))
+        fig, _ax = plt.subplots(figsize=(2, 2))
         output_file = str(tmp_path / "test.png")
 
         with patch("maptoart.core.plt.savefig", side_effect=RuntimeError("boom")):
@@ -3300,8 +3298,7 @@ class TestOsmnxImportFallback:
 
     def test_private_import_works(self) -> None:
         # The current osmnx version uses _errors; just verify it imported
-        assert hasattr(core, "InsufficientResponseError") or True
-        # The real test is that core imported successfully
+        assert hasattr(core, "InsufficientResponseError")
         from maptoart.core import _fetch_map_data  # noqa: F401
 
 

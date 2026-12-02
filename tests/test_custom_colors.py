@@ -14,7 +14,7 @@ import argparse
 
 import pytest
 
-import maptoart.core as core
+from maptoart import core
 from maptoart import cli
 from maptoart.core import PosterGenerationOptions, apply_color_overrides
 

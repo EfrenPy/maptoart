@@ -196,7 +196,7 @@ def get_edge_widths_by_type(g: MultiDiGraph) -> list[float]:
     """Assigns line widths to edges based on road type."""
     # Dummy theme — colors are discarded, only widths returned.
     _dummy = {_DEFAULT_ROAD_COLOR_KEY: "#000000"}
-    for tags, color_key, _w in _ROAD_HIERARCHY:
+    for _tags, color_key, _w in _ROAD_HIERARCHY:
         _dummy[color_key] = "#000000"
     return get_edge_styles(g, _dummy)[1]
 
@@ -437,7 +437,7 @@ def _draw_brand_mark(ax, theme: dict[str, str], font_attr, size_pt: float, scale
 
 
 def _apply_typography(
-    fig: Any,
+    fig: Any,  # pylint: disable=unused-argument  # kept: 17 call sites pass it
     ax: Any,
     display_city: str,
     display_country: str,

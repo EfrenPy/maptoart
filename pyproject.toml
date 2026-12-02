@@ -73,6 +73,31 @@ addopts = "--cov=maptoart --cov-report=term-missing --cov-fail-under=100"
 testpaths = ["tests"]
 markers = ["integration: end-to-end tests with real rendering"]
 
+[tool.pylint.format]
+max-line-length = 120
+
+[tool.pylint."messages control"]
+# Design-size limits: the renderer's entry points take many options on
+# purpose (they mirror the CLI flags), and splitting them would only move
+# the arguments into a dict nobody type-checks.
+# wrong-import-position: matplotlib.use("Agg") must run before pyplot is
+# imported (same reason as the E402 ignore in .flake8).
+# import-outside-toplevel: lazy imports keep `--help` and the cache commands
+# from loading osmnx/geopandas.
+disable = [
+    "too-many-arguments",
+    "too-many-positional-arguments",
+    "too-many-locals",
+    "too-many-branches",
+    "too-many-statements",
+    "too-many-return-statements",
+    "too-many-instance-attributes",
+    "too-many-lines",
+    "too-few-public-methods",
+    "wrong-import-position",
+    "import-outside-toplevel",
+]
+
 [tool.mypy]
 ignore_missing_imports = true
 no_strict_optional = true
