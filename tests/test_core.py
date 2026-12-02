@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import matplotlib.pyplot as plt
@@ -163,7 +164,6 @@ class TestCreatePosterPipeline:
         # _save_output(fig, output_file, output_format, theme, ...)
         save_args = mock_save.call_args[0]
         assert save_args[2] == "png"  # output_format
-
 
     @patch("maptoart.core._save_output")
     @patch("maptoart.core._apply_typography")
@@ -824,6 +824,7 @@ class TestParallelThemeRendering:
         class _FakeFuture:
             def __init__(self, val: Any) -> None:
                 self._val = val
+
             def result(self) -> Any:
                 return self._val
 
@@ -880,6 +881,7 @@ class TestParallelThemeRendering:
             def __init__(self, val: Any = None, exc: Exception | None = None) -> None:
                 self._val = val
                 self._exc = exc
+
             def result(self) -> Any:
                 if self._exc:
                     raise self._exc
@@ -1385,7 +1387,6 @@ class TestMemoryEstimation:
         mem = core._estimate_memory(12, 16, 300)
         expected = int(12 * 300 * 16 * 300 * 4)
         assert mem == expected
-
 
 
 class TestFuzzyThemeMatching:
@@ -2479,7 +2480,7 @@ class TestCacheTTLMissWithoutMeta:
     ) -> None:
         monkeypatch.setattr(_util, "CACHE_DIR", tmp_path)
         # Create cache entry manually without .meta file
-        import pickle, hmac, hashlib, uuid
+        import pickle
         key = "test_no_meta"
         cache_path = _util._cache_path(key)
         cache_path.parent.mkdir(parents=True, exist_ok=True)
@@ -2651,7 +2652,6 @@ class TestGeocodingCoroutineHandling:
         mock_cache_set: MagicMock,
         mock_cache_get: MagicMock,
     ) -> None:
-        import asyncio
         from maptoart.geocoding import get_coordinates
 
         # Create a real coroutine that returns a mock Location
@@ -2695,11 +2695,13 @@ class TestGeocodingMissingAddress:
 
         class _Tracker:
             json_mode = False
+
             def emit(self, event, message=None, **extra):
                 if message:
                     events.append((event, message))
 
-        result = get_coordinates("Paris", "France", status_reporter=_Tracker())
+        # duck-typed reporter: only emit() and json_mode are used
+        result = get_coordinates("Paris", "France", status_reporter=_Tracker())  # type: ignore[arg-type]
         assert result == (48.8566, 2.3522)
         # Verify the fallback message was emitted
         result_messages = [msg for evt, msg in events if evt == "geocode.result"]
@@ -2855,7 +2857,6 @@ class TestGeocodingAsyncioRuntimeError:
         mock_cache_set: MagicMock,
         mock_cache_get: MagicMock,
     ) -> None:
-        import asyncio
         from maptoart.geocoding import get_coordinates
 
         mock_location = MagicMock()
@@ -2891,7 +2892,6 @@ class TestGeocodingAsyncioRuntimeError:
         mock_cache_set: MagicMock,
         mock_cache_get: MagicMock,
     ) -> None:
-        import asyncio
         from maptoart.geocoding import get_coordinates
 
         async def _coro():
@@ -3013,7 +3013,6 @@ class TestSaveOutputTempCleanup:
     def test_temp_file_removed_on_runtime_error(
         self, tmp_path: Path, sample_theme: dict[str, str],
     ) -> None:
-        import tempfile
         fig, ax = plt.subplots(figsize=(2, 2))
         output_file = str(tmp_path / "test.png")
 
@@ -3057,7 +3056,7 @@ class TestBatchIgnoresCityCountryWarning:
         batch_file = tmp_path / "cities.csv"
         batch_file.write_text("city,country\nParis,France\n", encoding="utf-8")
 
-        with patch("maptoart.batch.run_batch", return_value={"failures": 0, "successes": []}) as mock_batch:
+        with patch("maptoart.batch.run_batch", return_value={"failures": 0, "successes": []}):
             from maptoart.cli import main
             main(["--batch", str(batch_file), "--city", "London", "--country", "UK"])
 
@@ -3076,8 +3075,6 @@ class TestHmacKeyRaceCondition:
         key_path = tmp_path / ".hmac_key"
 
         # Simulate: os.open with O_CREAT|O_EXCL raises because file was just created
-        original_os_open = _util.os.open
-
         def _fake_os_open(path: str, flags: int, mode: int = 0o777) -> int:
             # Write the "other process" key first, then raise FileExistsError
             key_path.write_bytes(existing_key)
@@ -3172,7 +3169,7 @@ class TestAllThemesBatchWarning:
         batch_file = tmp_path / "cities.csv"
         batch_file.write_text("city,country\nParis,France\n", encoding="utf-8")
 
-        with patch("maptoart.batch.run_batch", return_value={"failures": [], "successes": []}) as mock_batch:
+        with patch("maptoart.batch.run_batch", return_value={"failures": [], "successes": []}):
             from maptoart.cli import main
             main(["--batch", str(batch_file), "--all-themes"])
 
@@ -3233,7 +3230,7 @@ class TestNegativeNominatimDelayWarning:
     """Test that negative MAPTOART_NOMINATIM_DELAY logs a warning and clamps to 0."""
 
     def test_negative_delay_clamps_and_warns(
-        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.CaptureFixture[str],
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
     ) -> None:
         monkeypatch.setenv("MAPTOART_NOMINATIM_DELAY", "-5")
         from maptoart.geocoding import _nominatim_delay
@@ -3418,7 +3415,7 @@ class TestInfiniteWidthRejected:
 
     def test_inf_distance(self) -> None:
         with pytest.raises(ValueError, match="distance must be a finite number"):
-            PosterGenerationOptions(city="X", country="Y", distance=float("inf"))
+            PosterGenerationOptions(city="X", country="Y", distance=float("inf"))  # type: ignore[arg-type]
 
 
 class TestNominatimDelayNonFinite:
@@ -3472,11 +3469,11 @@ class TestNonStringCityCountry:
 
     def test_int_city_raises_type_error(self) -> None:
         with pytest.raises(TypeError, match="city must be a string"):
-            PosterGenerationOptions(city=123, country="France")
+            PosterGenerationOptions(city=123, country="France")  # type: ignore[arg-type]  # invalid on purpose
 
     def test_int_country_raises_type_error(self) -> None:
         with pytest.raises(TypeError, match="country must be a string"):
-            PosterGenerationOptions(city="Paris", country=456)
+            PosterGenerationOptions(city="Paris", country=456)  # type: ignore[arg-type]  # invalid on purpose
 
     def test_none_city_raises_type_error(self) -> None:
         with pytest.raises(TypeError, match="city must be a string"):
@@ -3484,7 +3481,7 @@ class TestNonStringCityCountry:
 
     def test_list_country_raises_type_error(self) -> None:
         with pytest.raises(TypeError, match="country must be a string"):
-            PosterGenerationOptions(city="Paris", country=["France"])
+            PosterGenerationOptions(city="Paris", country=["France"])  # type: ignore[arg-type]  # invalid on purpose
 
 
 class TestFetchFeaturesCacheKeyIncludesValues:

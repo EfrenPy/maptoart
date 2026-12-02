@@ -2,3 +2,9 @@
 max-line-length = 120
 extend-ignore = E203
 exclude = .git,__pycache__,docs/source/conf.py,old,build,dist,venv,.venv,env
+# matplotlib.use("Agg") has to run before anything imports matplotlib.pyplot
+# (headless renders on Cloud Run). Once that statement appears, flake8 flags
+# every import below it, so E402 is expected in these two files and nowhere else.
+per-file-ignores =
+    src/maptoart/core.py:E402
+    src/maptoart/rendering.py:E402
